@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Калькулятор</title>
+<style>
+/* ---------- Палитры ---------- */
+:root{
+  --bg0:#2a201a;--bg1:#0c0a09;
+  --body0:#38322e;--body1:#1f1b19;--body2:#151210;
+  --bevel:rgba(255,226,196,.22);--bevel2:rgba(255,226,196,.05);
+  --well:#0f0d0c;--welledge:rgba(255,226,196,.07);
+  --k0:#403a36;--k1:#2a2623;--kt:#f1e8de;--kh:rgba(255,236,214,.2);
+  --f0:#594a3f;--f1:#3d322b;--ft:#ffd9ac;
+  --s0:#2c2825;--s1:#201d1b;--st:#cfc1b3;
+  --a0:#ffc062;--a1:#f08a1c;--at:#2a1503;--glow:255,160,50;
+  --txt:#cdbfb1;--shadow:rgba(0,0,0,.7);--focus:#ffc062;
+}
+[data-theme=light]{
+  --bg0:#f3ece2;--bg1:#c9bfb1;
+  --body0:#f8f3ec;--body1:#e2dacf;--body2:#cfc5b8;
+  --bevel:#fff;--bevel2:rgba(255,255,255,.6);
+  --well:#b9aea0;--welledge:rgba(255,255,255,.75);
+  --k0:#fffdf9;--k1:#ebe4da;--kt:#2d2621;--kh:#fff;
+  --f0:#d9cbb9;--f1:#c5b5a1;--ft:#3b2a1b;
+  --s0:#ece5db;--s1:#dad1c5;--st:#4c4037;
+  --a0:#ffb44e;--a1:#ee8413;--at:#2a1503;--glow:226,120,10;
+  --txt:#54473c;--shadow:rgba(84,62,40,.45);--focus:#a34f00;
+}
+[data-theme=accent]{
+  --bg0:#5a2710;--bg1:#1b0a04;
+  --body0:#d9772c;--body1:#b0531a;--body2:#803610;
+  --bevel:rgba(255,226,190,.7);--bevel2:rgba(255,214,170,.18);
+  --well:#491d08;--welledge:rgba(255,205,155,.28);
+  --k0:#4a2c1d;--k1:#2f1a10;--kt:#ffeedd;--kh:rgba(255,220,184,.24);
+  --f0:#70401f;--f1:#532b13;--ft:#ffdcb2;
+  --s0:#40261a;--s1:#2a170e;--st:#f4d5b8;
+  --a0:#fff1da;--a1:#f2cd98;--at:#4a1f06;--glow:255,214,150;
+  --txt:#2b1005;--shadow:rgba(12,3,0,.7);--focus:#fff1da;
+}
+
+/* ---------- Сцена ---------- */
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%}
+body{
+  min-height:100vh;min-height:100dvh;display:grid;place-items:center;
+  padding:clamp(10px,2.5vh,34px) 12px;overflow-x:hidden;
+  background:radial-gradient(90vmax 70vmax at 50% 8%,var(--bg0),var(--bg1) 72%) fixed var(--bg1);
+  color:var(--txt);
+  font-family:"SF Pro Display","Segoe UI Variable Display","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  -webkit-tap-highlight-color:transparent;
+}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+.rig{position:relative;width:min(392px,100%);transition:transform .55s cubic-bezier(.2,.8,.2,1)}
+.device{
+  position:relative;z-index:2;padding:16px;border-radius:38px;
+  background:
+    radial-gradient(120% 60% at 20% 0,var(--bevel2),transparent 60%),
+    linear-gradient(165deg,var(--body0),var(--body1) 46%,var(--body2));
+  box-shadow:
+    inset 0 1.5px 1px var(--bevel),
+    inset 1.5px 0 1px var(--bevel2),
+    inset 0 -2px 3px rgba(0,0,0,.35),
+    inset 0 0 0 5px rgba(0,0,0,.05),
+    inset 0 6px 1px -4px var(--bevel2),
+    0 2px 3px var(--shadow),0 18px 30px -10px var(--shadow),0 60px 80px -30px var(--shadow);
+}
+
+/* ---------- Верхняя панель ---------- */
+.bar{display:flex;align-items:center;justify-content:space-between;padding:0 6px 12px}
+.themes{display:flex;gap:2px;margin-left:-8px}
+.themes button{width:34px;height:34px;display:grid;place-items:center;border-radius:50%}
+.themes i{
+  width:15px;height:15px;border-radius:50%;background:var(--c);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.45),inset 0 -2px 3px rgba(0,0,0,.35),0 0 0 2px rgba(0,0,0,.28);
+  transition:box-shadow .25s,transform .25s;
+}
+.themes [aria-checked=true] i{transform:scale(1.12);box-shadow:inset 0 1px 1px rgba(255,255,255,.45),inset 0 -2px 3px rgba(0,0,0,.35),0 0 0 2px var(--body1),0 0 0 4px var(--focus)}
+.tools{display:flex;gap:8px}
+.tool{
+  height:34px;padding:0 13px;border-radius:12px;font-size:13px;font-weight:600;color:var(--st);
+  background:linear-gradient(var(--s0),var(--s1));
+  box-shadow:inset 0 1px 0 var(--kh),0 2px 3px rgba(0,0,0,.35);
+  transition:transform .1s,box-shadow .15s,color .2s;
+}
+.tool:active,.tool[aria-expanded=true]{transform:translateY(1px);box-shadow:inset 0 2px 4px rgba(0,0,0,.45)}
+.tool[aria-expanded=true]{color:var(--ft);background:linear-gradient(var(--f1),var(--f0))}
+
+/* ---------- OLED ---------- */
+.screen{
+  position:relative;display:block;width:100%;height:138px;border-radius:22px;padding:13px 18px 12px;
+  text-align:right;overflow:hidden;color:#ffe9cf;cursor:copy;
+  background:radial-gradient(90% 90% at 85% 110%,rgba(255,150,40,.09),transparent 70%),#030202;
+  box-shadow:inset 0 0 0 1px rgba(255,190,120,.09),inset 0 4px 14px #000,0 0 0 4px rgba(0,0,0,.55),0 5px 0 0 var(--welledge);
+}
+.screen::after{
+  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:linear-gradient(118deg,rgba(255,255,255,.075),rgba(255,255,255,.018) 34%,transparent 34.3%);
+}
+.flags{position:absolute;left:18px;top:15px;display:flex;gap:9px;font-size:11px;font-weight:600;letter-spacing:.04em;color:#c98a45}
+.expr{position:absolute;top:11px;left:84px;right:18px;height:24px;overflow:hidden;white-space:nowrap;font-size:17px;line-height:24px;font-weight:400;color:#bd9a76;display:flex;-webkit-mask:linear-gradient(90deg,transparent,#000 18px);mask:linear-gradient(90deg,transparent,#000 18px)}
+.expr span{margin-left:auto;padding-left:18px}
+.out{position:absolute;left:18px;right:18px;bottom:12px;height:74px;display:flex;align-items:flex-end;justify-content:flex-end}
+.num,.probe{white-space:nowrap;font-weight:300;font-variant-numeric:tabular-nums lining-nums;line-height:1.12;letter-spacing:-.02em}
+.num{font-size:64px;transition:font-size .2s cubic-bezier(.2,.8,.2,1);text-shadow:0 0 22px rgba(255,160,60,.35)}
+.probe{position:absolute;visibility:hidden;font-size:100px;left:0;top:0}
+.num b,.probe b{font-weight:inherit;display:inline-block}
+.gap{margin-left:.16em}
+.num .in{animation:digit .2s cubic-bezier(.2,.8,.2,1)}
+@keyframes digit{from{opacity:0;transform:translateY(.16em)}}
+.screen.err .num{color:#ff9a78;font-weight:400;letter-spacing:0;text-shadow:none}
+.screen.err .out{animation:nope .32s}
+@keyframes nope{25%{transform:translateX(-6px)}50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}
+.toast{
+  position:absolute;z-index:4;left:50%;top:16px;padding:7px 15px;border-radius:99px;pointer-events:none;
+  font-size:13px;font-weight:600;color:#2a1503;background:linear-gradient(#ffd08a,#ffac45);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 6px 18px rgba(0,0,0,.6);
+  opacity:0;transform:translate(-50%,-10px);transition:opacity .2s,transform .3s cubic-bezier(.2,.8,.2,1);
+}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.screenwrap{position:relative}
+
+/* ---------- Клавиши ---------- */
+.sci{display:grid;grid-template-rows:0fr;visibility:hidden;opacity:0;transition:grid-template-rows .42s cubic-bezier(.2,.8,.2,1),opacity .25s,visibility 0s .42s}
+.sci.open{grid-template-rows:1fr;visibility:visible;opacity:1;transition:grid-template-rows .42s cubic-bezier(.2,.8,.2,1),opacity .3s .08s,visibility 0s}
+.sci>div{overflow:hidden;min-height:0}
+.pad{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.sci .pad{padding:16px 2px 0}
+.main{padding:16px 2px 2px}
+.key{
+  position:relative;height:clamp(50px,8.6vh,66px);border-radius:20px;padding:2px 2px 5px;
+  background:var(--well);
+  box-shadow:inset 0 2px 5px rgba(0,0,0,.5),0 1px 0 var(--welledge);
+}
+.sci .key{height:44px;border-radius:15px}
+.cap{
+  position:relative;display:grid;place-items:center;width:100%;height:100%;border-radius:18px;overflow:hidden;
+  font-size:24px;font-weight:500;color:var(--kt);
+  background:radial-gradient(90% 80% at 50% 115%,rgba(255,255,255,.05),transparent),linear-gradient(170deg,var(--k0),var(--k1));
+  box-shadow:inset 0 1.5px 1px var(--kh),inset 0 -2px 2px rgba(0,0,0,.2),0 3px 0 rgba(0,0,0,.38),0 5px 7px rgba(0,0,0,.35);
+  transition:transform .16s cubic-bezier(.3,1.6,.5,1),box-shadow .16s,filter .2s;
+}
+.sci .cap{border-radius:13px;font-size:16px;color:var(--st);background:linear-gradient(170deg,var(--s0),var(--s1))}
+.fn .cap{color:var(--ft);font-size:20px;background:linear-gradient(170deg,var(--f0),var(--f1))}
+.op .cap{color:var(--ft);font-size:28px;font-weight:400;background:linear-gradient(170deg,var(--f0),var(--f1))}
+.eq .cap{color:var(--at);font-size:30px;background:linear-gradient(170deg,var(--a0),var(--a1));box-shadow:inset 0 1.5px 1px rgba(255,255,255,.6),inset 0 -2px 2px rgba(110,45,0,.3),0 3px 0 rgba(0,0,0,.38),0 4px 20px rgba(var(--glow),.32)}
+@media(hover:hover){.key:hover .cap{filter:brightness(1.07)}}
+.key:active .cap,.key.down .cap,.key.latched .cap{
+  transform:translateY(3px);transition-duration:.05s;
+  box-shadow:inset 0 3px 6px rgba(0,0,0,.35),inset 0 -1px 1px var(--kh),0 0 0 rgba(0,0,0,.3);
+}
+.key.latched .cap{color:var(--at);background:linear-gradient(170deg,var(--a1),var(--a0));box-shadow:inset 0 3px 6px rgba(90,35,0,.4),0 0 20px rgba(var(--glow),.55)}
+.cap::after{content:"";position:absolute;inset:-20% auto -20% -70%;width:45%;transform:skewX(-20deg);opacity:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.3),transparent)}
+.glint .cap::after{animation:glint .75s ease-out}
+@keyframes glint{0%{left:-70%;opacity:1}100%{left:135%;opacity:1}}
+
+/* ---------- История ---------- */
+.drawer{
+  position:absolute;z-index:1;top:26px;bottom:26px;left:calc(100% - 34px);width:304px;
+  padding:20px 16px 16px 50px;display:flex;flex-direction:column;border-radius:0 28px 28px 0;
+  background:linear-gradient(100deg,var(--body2),var(--body1) 40%,var(--body0));
+  box-shadow:inset 0 1.5px 1px var(--bevel),inset -1.5px 0 1px var(--bevel2),0 30px 50px -20px var(--shadow);
+  transform:translateX(-102%);visibility:hidden;
+  transition:transform .55s cubic-bezier(.2,.8,.2,1),visibility 0s .55s;
+}
+.drawer.open{transform:none;visibility:visible;transition:transform .55s cubic-bezier(.2,.8,.2,1),visibility 0s}
+.dhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.dhead h2{font-size:17px;font-weight:600}
+.dhead div{display:flex;gap:6px}
+.list{list-style:none;padding:2px;overflow-y:auto;flex:1;scrollbar-width:thin;overscroll-behavior:contain}
+.list li{padding:8px 0;border-bottom:1px solid rgba(128,100,75,.28);text-align:right}
+.list button{display:block;width:100%;text-align:right;border-radius:8px;padding:3px 8px;overflow-wrap:anywhere}
+.list .he{font-size:14px;opacity:.86}
+.list .hr{font-size:22px;font-variant-numeric:tabular-nums}
+@media(hover:hover){.list button:hover{background:rgba(var(--glow),.16)}}
+.empty{margin:auto 0;text-align:center;font-size:14px;line-height:1.5}
+@media(min-width:740px){.rig.hist{transform:translateX(-135px)}#hx{display:none}}
+@media(max-width:739px){
+  .drawer{position:fixed;z-index:5;inset:auto 0 0 0;width:auto;height:min(66vh,520px);padding:20px 18px calc(16px + env(safe-area-inset-bottom));border-radius:28px 28px 0 0;transform:translateY(105%)}
+}
+@media(max-width:360px),(max-height:660px){
+  .device{padding:12px;border-radius:32px}.screen{height:116px}.out{height:60px}.bar{padding-bottom:9px}
+  .main,.sci .pad{padding-top:12px}.pad{gap:6px}
+}
+@media(prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition-duration:.01s!important}}
+</style>
+</head>
+<body>
+<main class="rig" id="rig">
+  <section class="device" aria-label="Калькулятор">
+    <div class="bar">
+      <div class="themes" role="radiogroup" aria-label="Тема">
+        <button role="radio" data-theme-set="dark" aria-label="Тёмная" title="Тёмная" style="--c:#3b332e"><i></i></button>
+        <button role="radio" data-theme-set="light" aria-label="Светлая" title="Светлая" style="--c:#f6efe5"><i></i></button>
+        <button role="radio" data-theme-set="accent" aria-label="Акцент" title="Акцент" style="--c:#e07a2b"><i></i></button>
+      </div>
+      <div class="tools">
+        <button class="tool" id="sciBtn" aria-expanded="false" aria-controls="sci">Функции</button>
+        <button class="tool" id="histBtn" aria-expanded="false" aria-controls="drawer">История</button>
+      </div>
+    </div>
+    <div class="screenwrap">
+      <button class="screen" id="screen" title="Скопировать результат" aria-label="Скопировать результат">
+        <span class="flags"><span id="angle">DEG</span><span id="open"></span></span>
+        <span class="expr" id="expr"><span></span></span>
+        <span class="out" id="out"><span class="num" id="num"></span></span>
+        <span class="probe" id="probe" aria-hidden="true"></span>
+      </button>
+      <div class="toast" id="toast">Copied</div>
+    </div>
+    <div class="sr" id="live" aria-live="polite"></div>
+    <div class="sci" id="sci"><div><div class="pad" id="sciPad"></div></div></div>
+    <div class="pad main" id="mainPad"></div>
+  </section>
+  <aside class="drawer" id="drawer" aria-label="История вычислений">
+    <div class="dhead"><h2>История</h2><div>
+      <button class="tool" id="wipe">Очистить</button>
+      <button class="tool" id="hx" aria-label="Закрыть историю">✕</button>
+    </div></div>
+    <ul class="list" id="list"></ul>
+  </aside>
+</main>
+
+<script>
+'use strict';
+/* =====================================================================
+   1. Десятичная арифметика на BigInt: число = m * 10^e, до 40 знаков.
+      Поэтому 0.1 + 0.2 здесь ровно 0.3.
+   ===================================================================== */
+class CalcError extends Error{}
+const E_ZERO='На ноль делить нельзя',E_BIG='Слишком большое число',E_DOM='Нет значения',E_SYN='Ошибка в выражении';
+const P=40,abs=m=>m<0n?-m:m,len=m=>abs(m).toString().length,p10=n=>10n**BigInt(n);
+
+function norm(m,e){
+  if(m===0n)return{m:0n,e:0};
+  const cut=len(m)-P;
+  if(cut>0){const p=p10(cut),h=p/2n;m=(m<0n?m-h:m+h)/p;e+=cut}
+  const z=m.toString().match(/0*$/)[0].length;
+  if(z){m/=p10(z);e+=z}
+  const top=len(m)+e-1;
+  if(top>9999)throw new CalcError(E_BIG);
+  return top<-9999?{m:0n,e:0}:{m,e};
+}
+function parseNum(s){
+  const r=/^([-−]?)(\d*)\.?(\d*)(?:E([-+−]?\d+))?$/.exec(s);
+  if(!r||!(r[2]+r[3]))throw new CalcError(E_SYN);
+  const m=BigInt(r[2]+r[3]);
+  return norm(r[1]?-m:m,Number((r[4]||'0').replace('−','-'))-r[3].length);
+}
+const ZERO=norm(0n,0),ONE=norm(1n,0),HUNDRED=norm(100n,0);
+const PI=parseNum('3.141592653589793238462643383279502884197'),EUL=parseNum('2.718281828459045235360287471352662497757');
+const neg=a=>({m:-a.m,e:a.e});
+const toNum=a=>Number(a.m+'e'+a.e);
+function fromNum(x){
+  if(Number.isNaN(x))throw new CalcError(E_DOM);
+  if(!Number.isFinite(x))throw new CalcError(E_BIG);
+  return parseNum(x.toPrecision(15).replace('e','E'));
+}
+function add(a,b){
+  if(a.m===0n)return b;if(b.m===0n)return a;
+  const ta=len(a.m)+a.e,tb=len(b.m)+b.e;
+  if(ta-tb>P+5)return a;if(tb-ta>P+5)return b;
+  const e=Math.min(a.e,b.e);
+  return norm(a.m*p10(a.e-e)+b.m*p10(b.e-e),e);
+}
+const mul=(a,b)=>norm(a.m*b.m,a.e+b.e);
+function div(a,b){
+  if(b.m===0n)throw new CalcError(E_ZERO);
+  const k=P+2+len(b.m);
+  return norm(a.m*p10(k)/b.m,a.e-b.e-k);
+}
+function sqrt(a){
+  if(a.m<0n)throw new CalcError(E_DOM);
+  if(a.m===0n)return a;
+  let k=2*P;if((a.e-k)%2)k++;
+  const n=a.m*p10(k);let x=p10(Math.ceil(len(n)/2)),y;
+  while((y=(x+n/x)/2n)<x)x=y;
+  return norm(x,(a.e-k)/2);
+}
+function pow(a,b){
+  if(b.e>=0&&b.e<6&&len(b.m)+b.e<=6){           // целая степень считается точно
+    let n=abs(b.m)*p10(b.e),r=ONE,x=a;
+    if(a.m===0n&&b.m<0n)throw new CalcError(E_ZERO);
+    while(n>0n){if(n&1n)r=mul(r,x);n>>=1n;if(n>0n)x=mul(x,x)}
+    return b.m<0n?div(ONE,r):r;
+  }
+  if(b.m===5n&&b.e===-1)return sqrt(a);
+  if(a.m===0n&&b.m<0n)throw new CalcError(E_ZERO);
+  return fromNum(Math.pow(toNum(a),toNum(b)));
+}
+function trig(f,a,deg){
+  let s,c;
+  if(deg){
+    const r=a.e>=0?{m:a.m*p10(a.e)%360n,e:0}:{m:a.m%(360n*p10(-a.e)),e:a.e};
+    let d=toNum(r);if(d<0)d+=360;
+    s=d%180===0?0:Math.sin(d*Math.PI/180);
+    c=d%180===90?0:Math.cos(d*Math.PI/180);
+  }else{
+    const x=toNum(a),snap=v=>Math.abs(x)>=1&&Math.abs(v)<1e-15*Math.abs(x)?0:v;
+    s=snap(Math.sin(x));c=snap(Math.cos(x));
+  }
+  if(f==='sin')return fromNum(s);
+  if(f==='cos')return fromNum(c);
+  if(c===0)throw new CalcError(E_DOM);
+  return fromNum(s/c);
+}
+function logarithm(a,ten){
+  if(a.m<=0n)throw new CalcError(E_DOM);
+  const l=len(a.m),x=Number(a.m+'e'+(1-l)),k=a.e+l-1;   // a = x * 10^k, 1 <= x < 10
+  if(k===0||k===-1){const v=toNum(a);return fromNum(ten?Math.log10(v):Math.log(v))}
+  return fromNum(ten?Math.log10(x)+k:Math.log(x)+k*Math.LN10);
+}
+/* Число в строку: целые до 16 цифр точно, остальное до 14 значащих. */
+function fmt(a){
+  if(a.m===0n)return'0';
+  let{m,e}=a;
+  if(!(e>=0&&len(m)+e<=16)&&len(m)>14){
+    const c=len(m)-14,p=p10(c);m=(m<0n?m-p/2n:m+p/2n)/p;e+=c;
+    while(m%10n===0n){m/=10n;e++}
+  }
+  let d=abs(m).toString();const sign=m<0n?'−':'',top=d.length+e-1;
+  if(top>15||top<-9)return sign+d[0]+(d.length>1?'.'+d.slice(1):'')+'E'+(top<0?'−':'')+Math.abs(top);
+  if(e>=0)return sign+d+'0'.repeat(e);
+  d=d.padStart(1-e,'0');
+  return sign+d.slice(0,e)+'.'+d.slice(e);
+}
+
+/* =====================================================================
+   2. Парсер: рекурсивный спуск, без eval().
+      200 + 10% = 220, −2^2 = −4, 2^3^2 = 512, 2π = 2×π
+   ===================================================================== */
+const exact=new Map();   // показанный текст -> точное значение, чтобы 1÷3×3 давало 1
+function tokenize(s){
+  const re=/(\d+\.?\d*(?:E−?\d+)?|\.\d+)|(sin|cos|tan|ln|log|√)|([+−×÷^()%πe])/y,t=[];
+  while(re.lastIndex<s.length){
+    const r=re.exec(s);
+    if(!r)throw new CalcError(E_SYN);
+    t.push(r[1]?{t:'n',v:exact.get(r[1])||parseNum(r[1])}:r[2]?{t:'f',v:r[2]}:{t:r[3]});
+  }
+  return t;
+}
+function evaluate(src,deg){
+  const t=tokenize(src);let i=0;
+  const is=x=>i<t.length&&t[i].t===x,eat=x=>is(x)&&(i++,true);
+  const need=x=>{if(!eat(x))throw new CalcError(E_SYN)};
+  function sum(){
+    let a=term().v;
+    for(;;){
+      const minus=is('−');
+      if(!minus&&!is('+'))return a;
+      i++;
+      const r=term();let b=r.pct?mul(a,r.v):r.v;
+      a=add(a,minus?neg(b):b);
+    }
+  }
+  function term(){
+    let a=unary();
+    for(;;){
+      if(eat('×'))a={v:mul(a.v,unary().v)};
+      else if(eat('÷'))a={v:div(a.v,unary().v)};
+      else if(is('n')||is('f')||is('(')||is('π')||is('e'))a={v:mul(a.v,power().v)};
+      else return a;
+    }
+  }
+  function unary(){
+    if(eat('−')){const r=unary();return{v:neg(r.v),pct:r.pct}}
+    return power();
+  }
+  function power(){
+    const a=postfix();
+    return eat('^')?{v:pow(a.v,unary().v)}:a;
+  }
+  function postfix(){
+    let v=atom(),pct=false;
+    while(eat('%')){v=div(v,HUNDRED);pct=true}
+    return{v,pct};
+  }
+  function atom(){
+    const k=t[i++];
+    if(!k)throw new CalcError(E_SYN);
+    if(k.t==='n')return k.v;
+    if(k.t==='π')return PI;
+    if(k.t==='e')return EUL;
+    if(k.t==='('){const v=sum();need(')');return v}
+    if(k.t==='f'){
+      need('(');const v=sum();need(')');
+      if(k.v==='√')return sqrt(v);
+      if(k.v==='ln')return logarithm(v,false);
+      if(k.v==='log')return logarithm(v,true);
+      return trig(k.v,v,deg);
+    }
+    throw new CalcError(E_SYN);
+  }
+  const v=sum();
+  if(i<t.length)throw new CalcError(E_SYN);
+  return v;
+}
+
+/* =====================================================================
+   3. Состояние и ввод
+   ===================================================================== */
+const $=id=>document.getElementById(id);
+const store={
+  get(k,d){try{const v=JSON.parse(localStorage.getItem('calc.'+k));return v===null?d:v}catch{return d}},
+  set(k,v){try{localStorage.setItem('calc.'+k,JSON.stringify(v))}catch{}}
+};
+const S={expr:'',top:'',done:false,rep:null,err:'',shown:'0',deg:store.get('deg',true)!==false};
+let hist=store.get('history',[]);
+hist=Array.isArray(hist)?hist.filter(h=>h&&['e','r','x'].every(k=>typeof h[k]==='string')).slice(0,60):[];
+
+const OPS=/[+−×÷^]+$/,OPERAND_END=/[\d.)%πe]$/,FN_OPEN=/(?:sin|cos|tan|ln|log|√)?\($/;
+const NUM_TAIL=/(?:\d+\.?\d*(?:E−?\d+)?)$/;
+const depth=s=>{let d=0;for(const c of s)d+=c==='('?1:c===')'?-1:0;return d};
+const close=s=>s+')'.repeat(Math.max(0,depth(s)));
+function trimTail(s){
+  for(let p;p!==s;){p=s;s=s.replace(OPS,'').replace(FN_OPEN,'')}
+  return s;
+}
+/* Начало последнего операнда: число, константа или группа со своей функцией */
+function operandStart(s){
+  let i=s.length;
+  while(s[i-1]==='%')i--;
+  const h=s.slice(0,i);
+  if(/[πe]$/.test(h))return i-1;
+  if(h.endsWith(')')){
+    let d=0,j=i-1;
+    for(;j>=0;j--){if(h[j]===')')d++;else if(h[j]==='('&&--d===0)break}
+    if(j<0)return-1;
+    const f=/(sin|cos|tan|ln|log|√)$/.exec(h.slice(0,j));
+    return f?j-f[0].length:j;
+  }
+  const n=NUM_TAIL.exec(h);
+  return n?n.index:-1;
+}
+/* Последняя операция верхнего уровня, нужна для повтора «=» */
+function lastOp(s){
+  let d=0,at=-1;
+  for(let i=0;i<s.length;i++){
+    if(s[i]==='(')d++;else if(s[i]===')')d--;
+    else if(!d&&i&&'+−×÷^'.includes(s[i])&&OPERAND_END.test(s[i-1]))at=i;
+  }
+  return at<0?null:{op:s[at],rhs:s.slice(at+1)};
+}
+const fresh=()=>{if(S.done){S.expr='';S.done=false}S.top=''};
+const glue=()=>OPERAND_END.test(S.expr)?'×':'';
+
+const act={
+  digit(c){
+    fresh();
+    const n=NUM_TAIL.exec(S.expr);
+    if(!n){S.expr+=glue()+c;return}
+    if(n[0]==='0')S.expr=S.expr.slice(0,-1)+c;
+    else if(n[0].replace(/\D/g,'').length<16)S.expr+=c;
+  },
+  dot(){
+    fresh();
+    const n=NUM_TAIL.exec(S.expr);
+    if(!n)S.expr+=glue()+'0.';
+    else if(!/[.E]/.test(n[0]))S.expr+='.';
+  },
+  op(c){
+    if(S.done&&c==='^'&&S.expr[0]==='−')S.expr='('+S.expr+')';
+    S.done=false;S.top='';
+    let s=S.expr.replace(/\.$/,'');
+    if(c==='−'&&/(^|\()$|[×÷^]$/.test(s)){S.expr=s+'−';return}
+    s=s.replace(OPS,'');
+    if(s.endsWith('(')){S.expr=s;return}
+    S.expr=(s||'0')+c;
+  },
+  fn(c){fresh();S.expr=S.expr.replace(/\.$/,'');S.expr+=glue()+c+'('},
+  open(){act.fn('')},
+  close(){if(!S.done&&depth(S.expr)>0&&OPERAND_END.test(S.expr))S.expr=S.expr.replace(/\.$/,'')+')'},
+  konst(c){fresh();S.expr=S.expr.replace(/\.$/,'');S.expr+=glue()+c},
+  pct(){if(OPERAND_END.test(S.expr)){S.done=false;S.top='';S.expr=S.expr.replace(/\.$/,'')+'%'}},
+  sign(){
+    S.done=false;S.top='';
+    const s=S.expr,unaryMinus=q=>/(^|[(+−×÷^])−$/.test(q);
+    if(!OPERAND_END.test(s)){S.expr=unaryMinus(s)?s.slice(0,-1):s+'−';return}
+    const i=operandStart(s);if(i<0)return;
+    const pre=s.slice(0,i),o=s.slice(i);
+    if(unaryMinus(pre)){S.expr=pre.slice(0,-1)+o;return}
+    if(o.startsWith('(−')&&o.endsWith(')')&&operandStart(o.slice(2,-1))===0){S.expr=pre+o.slice(2,-1);return}
+    S.expr=!pre||pre.endsWith('(')?pre+'−'+o:pre+'(−'+o+')';
+  },
+  back(){
+    S.done=false;S.top='';
+    const s=S.expr;
+    S.expr=FN_OPEN.test(s)?s.replace(FN_OPEN,''):s.slice(0,-1).replace(/E−?$/,'');
+  },
+  clear(){S.expr=S.top='';S.done=false;S.rep=null;S.shown='0';exact.clear()},
+  angle(){S.deg=!S.deg;store.set('deg',S.deg);if(S.done){S.done=false;S.top=''}},
+  equals(){
+    let src;
+    if(S.done){
+      if(!S.rep)return;
+      src=(S.rep.op==='^'&&S.expr[0]==='−'?'('+S.expr+')':S.expr)+S.rep.op+S.rep.rhs;
+    }else src=close(trimTail(S.expr).replace(/\.$/,''));
+    if(!src)return;
+    try{
+      const v=evaluate(src,S.deg),r=fmt(v);
+      S.rep=lastOp(src);
+      if(!/^−?[\d.]+(E−?\d+)?$/.test(src)){
+        hist.unshift({e:src,r,x:v.m+'E'+v.e});hist.length=Math.min(hist.length,60);
+        store.set('history',hist);drawHistory();
+      }
+      remember(r,v);
+      S.top=src;S.expr=r;S.done=true;
+    }catch(x){
+      if(!(x instanceof CalcError))throw x;
+      S.expr=src;S.done=false;S.err=x.message;
+    }
+  }
+};
+function remember(text,v){exact.set(text.replace('−',''),v.m<0n?neg(v):v)}
+
+/* =====================================================================
+   4. Отрисовка
+   ===================================================================== */
+const pretty=s=>s.replace(/([\d.)%πe])([+−×÷])/g,'$1 $2 ').replace(/\d+(?:\.\d*)?/g,(n,i,all)=>all[i-1]==='E'||all.slice(i-2,i)==='E−'?n:n.replace(/^\d+/,g=>g.replace(/\B(?=(\d{3})+$)/g,'\u202f')));
+let prev='';
+function glyphs(text,isErr){
+  if(isErr)return[...text].map(c=>({c:c===' '?'\u00a0':c,g:false}));
+  const m=/^(−?)(\d+)(.*)$/.exec(text)||['','',text,''];
+  const out=[...m[1]].map(c=>({c,g:false}));
+  [...m[2]].forEach((c,i)=>out.push({c,g:i>0&&(m[2].length-i)%3===0}));
+  [...m[3]].forEach(c=>out.push({c,g:false}));
+  return out;
+}
+function drawNumber(text,isErr){
+  if(text===prev)return;
+  const build=(host,from)=>{
+    host.replaceChildren(...glyphs(text,isErr).map((x,i)=>{
+      const b=document.createElement('b');b.textContent=x.c;
+      b.className=(x.g?'gap ':'')+(i>=from?'in':'');return b;
+    }));
+  };
+  let same=0;while(same<text.length&&text[same]===prev[same])same++;   // неизменившиеся цифры не трогаем
+  build($('probe'),Infinity);build($('num'),same);
+  prev=text;fit(isErr);
+}
+function fit(isErr=!!S.err){
+  const max=isErr?30:$('out').clientHeight*.88,w=$('probe').getBoundingClientRect().width;
+  $('num').style.fontSize=Math.max(12,Math.min(max,$('out').clientWidth/w*98))+'px';
+}
+function draw(){
+  const typed=/^−?\d+\.?\d*(E−?\d+)?$/.test(S.expr);
+  if(S.err)S.shown=S.shown;
+  else if(!S.expr||S.expr==='−')S.shown=S.expr?'−0':'0';
+  else if(S.done||typed)S.shown=S.expr;
+  else{
+    const src=close(trimTail(S.expr).replace(/\.$/,''));
+    try{if(src)S.shown=fmt(evaluate(src,S.deg))}catch(x){if(!(x instanceof CalcError))throw x}
+  }
+  $('screen').classList.toggle('err',!!S.err);
+  drawNumber(S.err||S.shown,!!S.err);
+  const line=$('expr');line.firstElementChild.textContent=S.done?(S.top?pretty(S.top)+' =':''):pretty(S.expr);
+  line.scrollLeft=line.scrollWidth;
+  $('angle').textContent=S.deg?'DEG':'RAD';
+  const d=S.done?0:depth(S.expr);$('open').textContent=d>0?'('+d:'';
+  const last=S.done||S.err?'':S.expr.slice(-1);
+  document.querySelectorAll('[data-op]').forEach(b=>{
+    const on=b.dataset.op===last&&/[\d.)%πe][+−×÷^]$/.test(S.expr);
+    b.classList.toggle('latched',on);b.setAttribute('aria-pressed',on);
+  });
+  document.querySelector('[data-k=angle] .cap').textContent=S.deg?'RAD':'DEG';
+  if(S.done||S.err)$('live').textContent=S.err||S.shown;
+}
+function run(name,arg){S.err='';act[name](arg);draw()}
+
+function drawHistory(){
+  const box=$('list');
+  if(!hist.length){
+    const p=document.createElement('li');p.className='empty';p.style.border=0;
+    p.textContent='Здесь появятся ваши расчёты';box.replaceChildren(p);return;
+  }
+  box.replaceChildren(...hist.map((h,i)=>{
+    const li=document.createElement('li');
+    for(const[c,t,tip]of[['he',pretty(h.e),'Вернуть выражение'],['hr',pretty(h.r),'Подставить результат']]){
+      const b=document.createElement('button');b.className=c;b.textContent=t;b.title=tip;b.dataset.i=i;li.append(b);
+    }
+    return li;
+  }));
+}
+function recall(h,whole){
+  S.err='';
+  if(whole){S.expr=h.e;S.done=false;S.top=''}
+  else{
+    try{remember(h.r,parseNum(h.x))}catch{}
+    if(!S.done&&S.expr&&!OPERAND_END.test(S.expr))S.expr+=h.r[0]==='−'?'('+h.r+')':h.r;
+    else{S.expr=h.r;S.done=true;S.top='';S.rep=null}
+  }
+  draw();
+}
+
+/* =====================================================================
+   5. Клавиши, копирование, темы, клавиатура
+   ===================================================================== */
+const K=(k,label,name,arg,cls='',aria='')=>({k,label,name,arg,cls,aria});
+const D=n=>K(n,n,'digit',n),O=(c,a)=>K(c,c,'op',c,'op',a);
+const sci=[K('angle','RAD','angle',0,'','Градусы или радианы'),...['sin','cos','tan','ln','log'].map(f=>K(f,f,'fn',f)),K('√','√','fn','√','','Корень'),K('^','xʸ','op','^','','Степень'),K('(','(','open',0,'','Открыть скобку'),K(')',')','close',0,'','Закрыть скобку'),K('π','π','konst','π','','Пи'),K('e','e','konst','e')];
+const main=[K('AC','AC','clear',0,'fn','Сбросить'),K('±','±','sign',0,'fn','Сменить знак'),K('%','%','pct',0,'fn','Процент'),O('÷','Разделить'),D('7'),D('8'),D('9'),O('×','Умножить'),D('4'),D('5'),D('6'),O('−','Минус'),D('1'),D('2'),D('3'),O('+','Плюс'),D('0'),K('.','.','dot',0,'','Точка'),K('⌫','⌫','back',0,'','Стереть'),K('=','=','equals',0,'eq','Равно')];
+const keys=new Map();
+function mount(list,host){
+  for(const d of list){
+    const b=document.createElement('button'),c=document.createElement('span');
+    b.type='button';b.className='key '+d.cls;b.dataset.k=d.k;if(d.name==='op')b.dataset.op=d.arg;
+    if(d.aria)b.setAttribute('aria-label',d.aria);
+    c.className='cap';c.textContent=d.label;b.append(c);host.append(b);keys.set(d.k,b);
+    b.addEventListener('click',()=>run(d.name,d.arg));
+    b.addEventListener('pointerenter',e=>glint(b,e));
+    b.addEventListener('animationend',()=>b.classList.remove('glint'));
+  }
+}
+let lastGlint=0;
+function glint(b,e){
+  if(e.pointerType!=='mouse'||performance.now()-lastGlint<1800)return;   // блик редкий, не на каждой клавише
+  lastGlint=performance.now();b.classList.add('glint');
+}
+mount(sci,$('sciPad'));mount(main,$('mainPad'));
+
+let toastT;
+async function copy(){
+  if(S.err)return;
+  const text=S.shown.replace(/−/g,'-');let ok=false;
+  try{await navigator.clipboard.writeText(text);ok=true}
+  catch{
+    const a=document.createElement('textarea');a.value=text;a.style.cssText='position:fixed;opacity:0';
+    document.body.append(a);a.select();try{ok=document.execCommand('copy')}catch{}a.remove();
+  }
+  $('toast').textContent=ok?'Copied':'Не удалось скопировать';
+  $('toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('on'),1300);
+}
+$('screen').addEventListener('click',copy);
+
+function setTheme(t){
+  if(!['dark','light','accent'].includes(t))t='dark';
+  document.documentElement.dataset.theme=t;store.set('theme',t);
+  document.querySelectorAll('[data-theme-set]').forEach(b=>{
+    const on=b.dataset.themeSet===t;b.setAttribute('aria-checked',on);b.tabIndex=on?0:-1;
+  });
+}
+const themeBtns=[...document.querySelectorAll('[data-theme-set]')];
+themeBtns.forEach((b,i)=>{
+  b.addEventListener('click',()=>setTheme(b.dataset.themeSet));
+  b.addEventListener('keydown',e=>{
+    const s={ArrowRight:1,ArrowDown:1,ArrowLeft:2,ArrowUp:2}[e.key];
+    if(s){e.preventDefault();const n=themeBtns[(i+s)%3];setTheme(n.dataset.themeSet);n.focus()}
+  });
+});
+function setSci(on){$('sci').classList.toggle('open',on);$('sciBtn').setAttribute('aria-expanded',on);store.set('sci',on)}
+function setHist(on){
+  if(!on&&$('drawer').contains(document.activeElement))$('histBtn').focus();
+  $('drawer').classList.toggle('open',on);$('rig').classList.toggle('hist',on);$('histBtn').setAttribute('aria-expanded',on);
+}
+const histOpen=()=>$('drawer').classList.contains('open');
+$('sciBtn').addEventListener('click',()=>setSci(!$('sci').classList.contains('open')));
+$('histBtn').addEventListener('click',()=>setHist(!histOpen()));
+$('hx').addEventListener('click',()=>setHist(false));
+$('wipe').addEventListener('click',()=>{hist=[];store.set('history',hist);drawHistory()});
+$('list').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  recall(hist[b.dataset.i],b.classList.contains('he'));
+  if(matchMedia('(max-width:739px)').matches)setHist(false);
+});
+
+const BY_KEY={'*':'×','/':'÷','-':'−','+':'+','^':'^','.':'.',',':'.','(':'(',')':')','%':'%','=':'=','Enter':'=','Backspace':'⌫','Delete':'AC','F9':'±'};
+const BY_CODE={KeyS:'sin',KeyC:'cos',KeyT:'tan',KeyL:'ln',KeyG:'log',KeyR:'√',KeyP:'π',KeyE:'e',KeyN:'±',KeyD:'angle'};
+addEventListener('keydown',e=>{
+  if(e.altKey)return;
+  if(e.ctrlKey||e.metaKey){
+    if(e.code==='KeyC'&&!String(getSelection())){e.preventDefault();copy()}
+    return;
+  }
+  const el=document.activeElement,onOther=el&&el!==document.body&&!el.classList.contains('key');
+  if(e.key==='Enter'&&onOther)return;            // Enter на вкладках и истории работает как обычно
+  if(e.key==='Escape'){if(histOpen())setHist(false);else press('AC');return}
+  if(e.code==='KeyH'){if(!e.repeat)setHist(!histOpen());return}
+  if(e.code==='KeyF'){if(!e.repeat)setSci(!$('sci').classList.contains('open'));return}
+  const k=/^\d$/.test(e.key)?e.key:BY_KEY[e.key]||BY_CODE[e.code];
+  if(!k)return;
+  e.preventDefault();
+  if(e.repeat&&!/^[\d⌫]$/.test(k))return;
+  press(k);
+});
+function press(k){
+  const b=keys.get(k);b.classList.add('down');setTimeout(()=>b.classList.remove('down'),110);b.click();
+}
+addEventListener('paste',e=>{
+  const s=(e.clipboardData.getData('text')||'').trim().replace(/[\s\u202f\u00a0]/g,'').replace(',','.').replace(/^-/,'−');
+  if(!/^−?\d{1,16}(\.\d{1,16})?$/.test(s))return;
+  S.err='';if(S.done||OPERAND_END.test(S.expr)){S.expr='';S.done=false;S.top=''}
+  S.expr+=S.expr&&s[0]==='−'?'('+s+')':s;draw();
+});
+addEventListener('resize',()=>fit());
+
+setTheme(store.get('theme','dark'));setSci(store.get('sci',false)===true);drawHistory();draw();
+</script>
+</body>
+</html>

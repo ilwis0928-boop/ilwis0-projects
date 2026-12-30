@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Пруд светлячков</title>
+<meta name="claude:search" content="Маленькая игра-игрушка про ночной пруд. Касаешься воды, расходятся круги с мягкими нотами пентатоники, круги ловят светлячков и запускают цепочки звуков. Цель — самая длинная цепочка. Тёмный пруд со светящимися точками, есть светлая тема. Похоже на генеративные музыкальные игрушки и ambient-игры.">
+<style>
+:root{--bg:#e6f2f5;--ring:#2a7f96;--fly:#8b7a2e;--glow:#d99a00;--ink:#17424f;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a1822;--ring:#7fd3e8;--fly:#a89a55;--glow:#ffe08a;--ink:#cfe9f2;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0a1822;--ring:#7fd3e8;--fly:#a89a55;--glow:#ffe08a;--ink:#cfe9f2;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 Georgia,"Times New Roman",serif;position:relative;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:absolute;top:14px;left:16px;font-size:15px;pointer-events:none;line-height:1.5}
+#hud b{font-size:28px;font-weight:normal;display:block;line-height:1.1}
+#hint{position:absolute;left:0;right:0;bottom:12%;text-align:center;font-size:20px;pointer-events:none;transition:opacity .6s}
+#snd{position:absolute;top:8px;right:10px;width:44px;height:44px;border-radius:50%;border:1px solid var(--ring);background:transparent;color:var(--ink);font-size:18px;cursor:pointer}
+#snd:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Пруд со светлячками"></canvas>
+<div id="hud"><b id="ch">0</b><span id="st"></span></div>
+<button id="snd" aria-label="Выключить звук">🔊</button>
+<div id="hint">Коснись воды.<br>Волна разбудит светлячков.</div>
+<script>
+const SC=[220,261.63,293.66,329.63,392,440,523.25,587.33,659.25,783.99];
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+let W=0,H=0,th={},ac=null,master=null,mute=false;
+let R=[],F=[],score=0,cur=0,best=0,last=performance.now(),tapT=0;
+try{best=+localStorage.getItem('pond-best')||0}catch(e){}
+
+function readTheme(){const s=getComputedStyle(document.documentElement);['bg','ring','fly','glow','ink'].forEach(k=>th[k]=s.getPropertyValue('--'+k).trim())}
+function size(){const d=Math.min(window.devicePixelRatio||1,2),r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0);cx.fillStyle=th.bg;cx.fillRect(0,0,W,H)}
+function hud(){document.getElementById('ch').textContent='цепочка '+cur;document.getElementById('st').textContent='светлячков '+score+', рекорд цепочки '+best}
+
+function initAudio(){
+  if(ac)return;
+  try{
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    master=ac.createGain();master.gain.value=.6;
+    const d=ac.createDelay();d.delayTime.value=.34;
+    const fb=ac.createGain();fb.gain.value=.36;
+    const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1800;
+    master.connect(ac.destination);master.connect(d);d.connect(lp);lp.connect(fb);fb.connect(d);lp.connect(ac.destination);
+  }catch(e){ac=null}
+}
+function note(i,vol,oct){
+  if(!ac||mute)return;
+  if(ac.state==='suspended')ac.resume();
+  const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+  o.type='sine';o.frequency.value=SC[i]*oct;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+1.5);
+  o.connect(g);g.connect(master);o.start(t);o.stop(t+1.6);
+}
+const idx=x=>Math.min(SC.length-1,Math.max(0,Math.floor(x/W*SC.length)));
+
+function addRipple(x,y,max,chain,depth){R.push({x:x,y:y,r:0,max:max,chain:chain,depth:depth})}
+function catchFly(f,q){
+  f.lit=1;f.cd=.8;score++;
+  q.chain.n++;cur=q.chain.n;
+  if(cur>best){best=cur;try{localStorage.setItem('pond-best',best)}catch(e){}}
+  note(idx(f.x),.09,2);
+  if(q.depth<2)addRipple(f.x,f.y,q.max*.6,q.chain,q.depth+1);
+  hud();
+}
+
+function frame(t){
+  const dt=Math.min((t-last)/1000,.05);last=t;
+  cx.globalAlpha=.3;cx.fillStyle=th.bg;cx.fillRect(0,0,W,H);
+  for(const f of F){
+    f.a+=(Math.random()-.5)*3*dt;
+    f.x+=Math.cos(f.a)*f.s*dt;f.y+=Math.sin(f.a)*f.s*dt;
+    if(f.x<0)f.x+=W;if(f.x>W)f.x-=W;if(f.y<0)f.y+=H;if(f.y>H)f.y-=H;
+    f.lit=Math.max(0,f.lit-dt*.7);f.cd=Math.max(0,f.cd-dt);f.p+=dt*2;
+    cx.fillStyle=th.fly;cx.globalAlpha=.45+.2*Math.sin(f.p);
+    cx.beginPath();cx.arc(f.x,f.y,2.5,0,6.283);cx.fill();
+    if(f.lit>0){
+      cx.fillStyle=th.glow;
+      cx.globalAlpha=f.lit*.18;cx.beginPath();cx.arc(f.x,f.y,10+f.lit*26,0,6.283);cx.fill();
+      cx.globalAlpha=f.lit*.9;cx.beginPath();cx.arc(f.x,f.y,3.5,0,6.283);cx.fill();
+    }
+  }
+  for(let i=R.length-1;i>=0;i--){
+    const q=R[i];q.r+=150*dt;
+    for(const f of F){
+      if(f.cd>0)continue;
+      if(Math.abs(Math.hypot(f.x-q.x,f.y-q.y)-q.r)<10)catchFly(f,q);
+    }
+    if(q.r>=q.max){R.splice(i,1);continue}
+    cx.strokeStyle=th.ring;cx.lineWidth=2;cx.globalAlpha=(1-q.r/q.max)*.85;
+    cx.beginPath();cx.arc(q.x,q.y,q.r,0,6.283);cx.stroke();
+  }
+  cx.globalAlpha=1;
+  requestAnimationFrame(frame);
+}
+
+cv.addEventListener('pointerdown',e=>{
+  initAudio();
+  const now=performance.now();if(now-tapT<90)return;tapT=now;
+  const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+  note(idx(x),.16,1);
+  addRipple(x,y,Math.min(260,Math.max(W,H)*.4),{n:0},0);
+  cur=0;hud();
+  document.getElementById('hint').style.opacity=0;
+});
+const sb=document.getElementById('snd');
+sb.addEventListener('click',()=>{mute=!mute;sb.textContent=mute?'🔇':'🔊';sb.setAttribute('aria-label',mute?'Включить звук':'Выключить звук')});
+window.addEventListener('resize',size);
+try{window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readTheme();cx.fillStyle=th.bg;cx.fillRect(0,0,W,H)})}catch(e){}
+
+readTheme();size();hud();
+for(let i=0;i<22;i++)F.push({x:Math.random()*W,y:Math.random()*H,a:Math.random()*6.28,s:18+Math.random()*22,lit:0,cd:0,p:Math.random()*6.28});
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

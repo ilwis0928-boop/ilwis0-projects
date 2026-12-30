@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Неоновые призраки</title>
+<meta name="claude:search" content="AR-игра в браузере: неоновые призраки летают вокруг игрока, а он крутится с телефоном, целится и стреляет касанием. Есть радар, волны и рекорд. Похоже на охоту за привидениями с камерой.">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a0620;--ink:#f4f0ff;--cyan:#4df3ff;--pink:#ff4fd8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{margin:0;padding:0;box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+html,body{height:100%}
+body{overflow:hidden;touch-action:none;background:radial-gradient(circle at 50% 40%,#35146b,var(--bg) 70%) var(--bg);color:var(--ink);font:500 14px/1.6 Unbounded,system-ui,sans-serif}
+video,canvas{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
+video{display:none}
+#hud{position:fixed;inset:0 0 auto;padding:calc(env(safe-area-inset-top,0px) + 14px) 18px 0;display:flex;justify-content:space-between;pointer-events:none;text-shadow:0 0 10px var(--cyan)}
+#hp{color:var(--pink);font-size:20px}
+#toast{position:fixed;left:20px;right:20px;top:18%;text-align:center;font-size:12px;pointer-events:none;text-shadow:0 1px 6px #000}
+#screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:28px;text-align:center;background:radial-gradient(circle,#2a1060d9,#0a0620f2)}
+h1{font-size:clamp(28px,9.5vw,54px);font-weight:800;line-height:1.15;background:linear-gradient(100deg,var(--cyan),var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 16px #ff4fd880)}
+button{font:800 16px Unbounded,system-ui,sans-serif;border:0;border-radius:40px;padding:18px 34px;background:linear-gradient(100deg,var(--cyan),var(--pink));color:#0a0620;box-shadow:0 0 32px #ff4fd899}
+</style></head><body>
+<video id="v" playsinline muted autoplay></video><canvas id="c"></canvas>
+<div id="hud"><span id="sc"></span><span id="wv"></span><span id="hp"></span></div>
+<div id="toast"></div>
+<div id="screen"><h1 id="t">Неоновые<br>призраки</h1><p id="p">Крутись с телефоном, наведи прицел на призрака и тапни. Не подпускай их близко. Золотые живучие, но дорогие. И смотри под ноги.</p><button id="go">Начать охоту</button></div>
+<script>
+const $=i=>document.getElementById(i),c=$('c'),x=c.getContext('2d'),v=$('v'),TAU=Math.PI*2,rnd=Math.random;
+let W,H,F,yaw=0,pitch=0,gyro=false,cam,on=false,G=[],P=[],score=0,hp=3,kills=0,combo=0,next=0,beam=0,hurt=0,wave=1,last=0,ac,px=null,py,moved,best=0;
+try{best=+localStorage.getItem('ghostBest')||0}catch(e){}
+function size(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0);F=Math.max(W,H)*.75}
+addEventListener('resize',size);size();
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const pol=(a,e,d)=>[d*Math.cos(e)*Math.cos(a),d*Math.cos(e)*Math.sin(a),d*Math.sin(e)];
+function proj(p){const z=dot(p,cam.f),cx=dot(p,cam.r),cy=dot(p,cam.u);return{z,cx,cy,x:W/2+F*cx/z,y:H/2-F*cy/z}}
+function look(){cam={f:pol(yaw,pitch,1),r:[Math.sin(yaw),-Math.cos(yaw),0],u:pol(yaw,pitch+Math.PI/2,1)}}
+function orient(e){if(e.alpha==null||e.beta==null)return;gyro=true;
+const k=Math.PI/180,a=e.alpha*k,b=e.beta*k,g=e.gamma*k,cX=Math.cos(b),cY=Math.cos(g),cZ=Math.cos(a),sX=Math.sin(b),sY=Math.sin(g),sZ=Math.sin(a);
+const r=[cZ*cY-sZ*sX*sY,cY*sZ+cZ*sX*sY,-cX*sY],u=[-cX*sZ,cZ*cX,sX],f=[-(cY*sZ*sX+cZ*sY),-(sZ*sY-cZ*cY*sX),-cX*cY];
+const o=(screen.orientation?.angle??window.orientation??0)*k,co=Math.cos(o),so=Math.sin(o);
+cam={f,r:r.map((n,i)=>n*co-u[i]*so),u:r.map((n,i)=>n*so+u[i]*co)}}
+function glow(col){const s=document.createElement('canvas');s.width=s.height=128;const g=s.getContext('2d'),r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,col);r.addColorStop(.3,col+'66');r.addColorStop(1,col+'00');g.fillStyle=r;g.fillRect(0,0,128,128);return s}
+const COL=['#4df3ff','#ff4fd8','#ffd24a'],SP=COL.map(glow);
+const dust=Array.from({length:140},()=>({p:pol(rnd()*TAU,rnd()*2.4-1.2,6+rnd()*4),k:rnd()*3|0}));
+const spr=(k,X,Y,s)=>x.drawImage(SP[k],X-s/2,Y-s/2,s,s);
+function oval(X,Y,a,b,col){x.fillStyle=col;x.beginPath();x.ellipse(X,Y,a,b,0,0,TAU);x.fill()}
+function ghost(g,q,T){const R=F*g.s/q.z,X=q.x,Y=q.y;
+x.globalCompositeOperation='lighter';spr(g.t,X,Y,R*4.6);x.globalCompositeOperation='source-over';
+x.beginPath();x.arc(X,Y,R,Math.PI,0);for(let i=0;i<=12;i++)x.lineTo(X+R-i*R/6,Y+R*(1.05+.22*Math.sin(i*1.6+T*8+g.ph)));x.closePath();
+const l=x.createLinearGradient(0,Y-R,0,Y+R*1.3);l.addColorStop(0,'#fff');l.addColorStop(.55,g.hit>0?'#fff':COL[g.t]);l.addColorStop(1,COL[g.t]+'22');x.fillStyle=l;x.fill();
+for(const s of[-1,1]){oval(X+s*R*.34,Y-R*.12,R*.17,R*.25,'#12062e');oval(X+s*R*.3,Y-R*.2,R*.06,R*.06,'#fff')}
+oval(X,Y+R*.4,R*.13,R*(.08+.05*Math.sin(T*5+g.ph)),'#12062e')}
+function beep(f,d,type,s){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.linearRampToValueAtTime(Math.max(50,f+s),t+d);g.gain.setValueAtTime(.1,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start();o.stop(t+d)}
+function spawn(first){const t=!first&&rnd()<.1?2:!first&&rnd()<Math.min(.15+kills*.01,.45)?1:0,a=Math.atan2(cam.f[1],cam.f[0])+(rnd()-.5)*(first?1:TAU),e=(rnd()-.4)*(first?.5:.9);
+G.push({a,e,d:9,t,hp:t==2?3:1,s:[.5,.38,.66][t],ph:rnd()*9,hit:0,pos:pol(a,e,9)})}
+function burst(p,k,n){while(n--)P.push({p:[...p],v:pol(rnd()*TAU,rnd()*3-1.5,1+rnd()*3),l:1,k})}
+function fire(){beam=1;beep(600,.12,'sawtooth',-480);let h=null;
+for(const g of G){const q=proj(g.pos);if(q.z>0&&Math.hypot(q.x-W/2,q.y-H/2)<F*g.s/q.z*1.15+18&&(!h||g.d<h.d))h=g}
+if(!h){combo=0;return}h.hit=.15;burst(h.pos,h.t,8);
+if(--h.hp<=0){G.splice(G.indexOf(h),1);combo++;kills++;score+=[10,20,50][h.t]*Math.min(combo,5);burst(h.pos,h.t,30);beep(500,.25,'triangle',800);navigator.vibrate?.(30)}}
+function over(){on=false;best=Math.max(best,score);try{localStorage.setItem('ghostBest',best)}catch(e){}
+$('t').textContent='Призраки прорвались';$('p').textContent=`Счёт: ${score}. Рекорд: ${best}.`;const b=$('go');b.textContent='Ещё раз';b.disabled=true;setTimeout(()=>b.disabled=false,900);$('screen').style.display='flex'}
+function frame(ms){const T=ms/1000,dt=Math.min(T-last,.05)||0;last=T;if(!gyro)look();x.clearRect(0,0,W,H);
+x.globalCompositeOperation='lighter';for(const d of dust){const q=proj(d.p);if(q.z>.5)spr(d.k,q.x,q.y,F*.1/q.z*(1.3+Math.sin(T*2+d.p[0])))}
+x.globalCompositeOperation='source-over';
+if(on){wave=1+(kills/8|0);next-=dt;if(next<=0&&G.length<3+wave){spawn();next=Math.max(.7,2.4-wave*.2)}
+for(const g of[...G]){g.d-=dt*[.55,.95,.4][g.t]*(1+wave*.1);g.a+=Math.sin(T+g.ph)*dt*.2;g.hit-=dt;g.pos=pol(g.a,g.e+Math.sin(T*2+g.ph)*.06,g.d);
+if(g.d<1.3){G.splice(G.indexOf(g),1);hp--;combo=0;hurt=1;beep(160,.4,'square',-100);navigator.vibrate?.(200);if(hp<=0)over()}}}
+G.sort((a,b)=>b.d-a.d);
+const ry=H-90;oval(70,ry,48,48,'#0a0620aa');x.strokeStyle='#4df3ff88';x.lineWidth=1.5;x.beginPath();x.arc(70,ry,48,0,TAU);x.moveTo(40,ry-37);x.lineTo(70,ry);x.lineTo(100,ry-37);x.stroke();
+for(const g of G){const q=proj(g.pos),m=Math.atan2(q.cx,q.z),rr=g.d*4.8;oval(70+Math.sin(m)*rr,ry-Math.cos(m)*rr,4,4,COL[g.t]);
+if(q.z>0&&q.x>0&&q.x<W&&q.y>0&&q.y<H)ghost(g,q,T);else if(on){const n=Math.atan2(-q.cy,q.cx);x.save();x.translate(W/2+Math.cos(n)*W*.42,H/2+Math.sin(n)*H*.34);x.rotate(n);x.fillStyle=COL[g.t];x.beginPath();x.moveTo(16,0);x.lineTo(-8,-11);x.lineTo(-8,11);x.fill();x.restore()}}
+x.globalCompositeOperation='lighter';P=P.filter(p=>(p.l-=dt*1.4)>0);for(const p of P){p.p=p.p.map((n,i)=>n+p.v[i]*dt);const q=proj(p.p);if(q.z>.5)spr(p.k,q.x,q.y,F*.4/q.z*p.l)}
+if(beam>0){x.strokeStyle=`rgba(120,245,255,${beam})`;x.lineWidth=7*beam;x.beginPath();for(const s of[0,W]){x.moveTo(s,H);x.lineTo(W/2,H/2)}x.stroke();spr(0,W/2,H/2,90*beam);beam-=dt*6}
+x.globalCompositeOperation='source-over';
+if(on){x.strokeStyle='#fff';x.lineWidth=2;for(let i=0;i<4;i++){x.beginPath();x.arc(W/2,H/2,24,i*TAU/4+T,i*TAU/4+T+1);x.stroke()}oval(W/2,H/2,3,3,'#fff');
+if(combo>1){x.fillStyle='#ffd24a';x.font='800 18px Unbounded,sans-serif';x.textAlign='center';x.fillText('комбо ×'+Math.min(combo,5),W/2,H/2+58)}}
+if(hurt>0){x.fillStyle=`rgba(255,30,90,${hurt*.5})`;x.fillRect(0,0,W,H);hurt-=dt*2}
+$('sc').textContent=on?score:'';$('wv').textContent=on?'Волна '+wave:'';$('hp').textContent=on?'♥'.repeat(Math.max(0,hp)):'';
+requestAnimationFrame(frame)}
+$('go').onclick=async()=>{const b=$('go'),msg=[];b.disabled=true;
+try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+let perm,media;try{perm=window.DeviceOrientationEvent?.requestPermission?.()}catch(e){}
+if(!v.srcObject){try{media=navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch(e){media=Promise.reject(e)}}
+try{if(await perm!=='denied')addEventListener('deviceorientation',orient)}catch(e){}
+try{if(media){v.srcObject=await media;v.style.display='block';await v.play()}}catch(e){msg.push('Камера здесь недоступна, поэтому охотимся в космосе.')}
+await new Promise(r=>setTimeout(r,400));if(!gyro){look();msg.push('Гироскоп не отвечает: води пальцем, чтобы осмотреться.')}
+G=[];P=[];score=kills=combo=0;hp=3;wave=1;next=2;spawn(true);spawn(true);$('screen').style.display='none';on=true;b.disabled=false;
+$('toast').textContent=msg.join(' ');setTimeout(()=>$('toast').textContent='',6000)};
+c.onpointerdown=e=>{px=e.clientX;py=e.clientY;moved=0;if(on&&gyro)fire()};
+c.onpointermove=e=>{if(gyro||px==null)return;const dx=e.clientX-px,dy=e.clientY-py;moved+=Math.abs(dx)+Math.abs(dy);yaw+=dx/F;pitch=Math.max(-1.2,Math.min(1.2,pitch+dy/F));px=e.clientX;py=e.clientY};
+c.onpointerup=()=>{if(on&&!gyro&&px!=null&&moved<12)fire();px=null};
+look();requestAnimationFrame(frame);
+</script></body></html>
